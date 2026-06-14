@@ -16,6 +16,8 @@ class TicketPriority extends Model
         'company_id',
         'name',
         'color',
+        'sla_hours',
+        'status',
         'respond_within_hours',
         'resolve_within_hours',
     ];

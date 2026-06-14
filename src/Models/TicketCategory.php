@@ -16,6 +16,8 @@ class TicketCategory extends Model
     protected $fillable = [
         'company_id',
         'name',
+        'color',
+        'status',
         'description',
     ];
 

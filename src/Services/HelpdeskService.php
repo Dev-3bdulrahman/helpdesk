@@ -40,8 +40,11 @@ class HelpdeskService
             $slaDeadline = $data['sla_deadline'] ?? null;
             if (!$slaDeadline && isset($data['priority_id'])) {
                 $priority = TicketPriority::find($data['priority_id']);
-                if ($priority && $priority->resolve_within_hours > 0) {
-                    $slaDeadline = Carbon::now()->addHours($priority->resolve_within_hours);
+                if ($priority) {
+                    $hours = $priority->resolve_within_hours ?? $priority->sla_hours;
+                    if ($hours > 0) {
+                        $slaDeadline = Carbon::now()->addHours($hours);
+                    }
                 }
             }
 

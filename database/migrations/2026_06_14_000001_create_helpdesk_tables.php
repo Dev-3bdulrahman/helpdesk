@@ -16,6 +16,8 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger('company_id')->index();
             $table->string('name');
+            $table->string('color')->default('#3B82F6');
+            $table->string('status')->default('active');
             $table->text('description')->nullable();
             $table->timestamps();
             $table->softDeletes();
@@ -27,6 +29,8 @@ return new class extends Migration
             $table->unsignedBigInteger('company_id')->index();
             $table->string('name');
             $table->string('color')->default('#6B7280'); // Tailwind gray
+            $table->integer('sla_hours')->default(24);
+            $table->string('status')->default('active');
             $table->integer('respond_within_hours')->default(24);
             $table->integer('resolve_within_hours')->default(72);
             $table->timestamps();
@@ -39,6 +43,7 @@ return new class extends Migration
             $table->string('name');
             $table->string('color')->default('#3B82F6'); // Tailwind blue
             $table->boolean('is_closed')->default(false);
+            $table->boolean('is_default')->default(false);
             $table->timestamps();
         });
 

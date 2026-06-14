@@ -17,6 +17,7 @@ class TicketStatus extends Model
         'name',
         'color',
         'is_closed',
+        'is_default',
     ];
 
     /**
