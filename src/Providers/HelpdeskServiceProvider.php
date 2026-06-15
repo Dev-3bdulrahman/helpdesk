@@ -2,8 +2,16 @@
 
 namespace Dev3bdulrahman\Helpdesk\Providers;
 
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
+use Dev3bdulrahman\Helpdesk\Events\TicketCreated;
+use Dev3bdulrahman\Helpdesk\Events\TicketReplied;
+use Dev3bdulrahman\Helpdesk\Listeners\SendTicketNotification;
+use Dev3bdulrahman\Helpdesk\Listeners\LogTicketReply;
+use Dev3bdulrahman\Helpdesk\Models\Ticket;
+use Dev3bdulrahman\Helpdesk\Policies\TicketPolicy;
 
 class HelpdeskServiceProvider extends ServiceProvider
 {
@@ -26,6 +34,13 @@ class HelpdeskServiceProvider extends ServiceProvider
 
         // Load translations
         $this->loadTranslationsFrom(__DIR__ . '/../Translations', 'hd');
+
+        // Register Policies
+        Gate::policy(Ticket::class, TicketPolicy::class);
+
+        // Register Event Listeners
+        Event::listen(TicketCreated::class, SendTicketNotification::class);
+        Event::listen(TicketReplied::class, LogTicketReply::class);
 
         // Register Livewire Components
         if (class_exists(Livewire::class)) {

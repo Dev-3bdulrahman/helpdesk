@@ -3,14 +3,20 @@
 namespace Dev3bdulrahman\Helpdesk\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Dev3bdulrahman\Helpdesk\Models\Ticket;
+use App\Traits\HasApiResponse;
+use Dev3bdulrahman\Helpdesk\Http\Requests\Api\StoreTicketApiRequest;
+use Dev3bdulrahman\Helpdesk\Http\Requests\Api\UpdateTicketApiRequest;
+use Dev3bdulrahman\Helpdesk\Http\Requests\Api\StoreTicketReplyApiRequest;
 use Dev3bdulrahman\Helpdesk\Http\Resources\TicketResource;
+use Dev3bdulrahman\Helpdesk\Models\Ticket;
 use Dev3bdulrahman\Helpdesk\Services\HelpdeskService;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class TicketApiController extends Controller
 {
+    use HasApiResponse;
+
     protected HelpdeskService $service;
 
     public function __construct(HelpdeskService $service)
@@ -19,86 +25,101 @@ class TicketApiController extends Controller
     }
 
     /**
-     * Get list of tickets for a company.
+     * List all tickets.
      */
-    public function index(Request $request)
+    public function index(Request $request): JsonResponse
     {
-        $companyId = $request->header('X-Company-ID', 1);
+        $this->authorize('viewAny', Ticket::class);
+
+        $companyId = $request->header('X-Company-ID', auth()->user()->company_id ?? 1);
 
         $tickets = Ticket::where('company_id', $companyId)
             ->with(['category', 'priority', 'status', 'customer', 'agent', 'replies.user', 'replies.customer'])
             ->latest()
             ->get();
 
-        return response()->json([
-            'success' => true,
-            'data'    => TicketResource::collection($tickets),
-        ]);
+        return $this->success(
+            TicketResource::collection($tickets),
+            __('hd::hd.tickets_retrieved')
+        );
     }
 
     /**
-     * Create a ticket.
+     * Store a new ticket.
      */
-    public function store(Request $request)
+    public function store(StoreTicketApiRequest $request): JsonResponse
     {
-        $companyId = $request->header('X-Company-ID', 1);
+        $this->authorize('create', Ticket::class);
 
-        $validator = Validator::make($request->all(), [
-            'subject'     => 'required|string|min:3|max:255',
-            'description' => 'required|string|min:10',
-            'category_id' => 'required|exists:hd_categories,id',
-            'priority_id' => 'required|exists:hd_priorities,id',
-            'customer_id' => 'nullable|exists:crm_customers,id',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'errors'  => $validator->errors(),
-            ], 422);
-        }
-
-        $data = $request->only(['subject', 'description', 'category_id', 'priority_id', 'customer_id']);
-        $data['company_id'] = $companyId;
+        $data = $request->validated();
+        $data['company_id'] = $request->header('X-Company-ID', auth()->user()->company_id ?? 1);
 
         $ticket = $this->service->createTicket($data);
 
-        return response()->json([
-            'success' => true,
-            'message' => trans('hd::hd.ticket_created'),
-            'data'    => new TicketResource($ticket->load(['category', 'priority', 'status', 'customer', 'agent', 'replies'])),
-        ], 217); // Use 217 or 201 Created
+        return $this->success(
+            new TicketResource($ticket->load(['category', 'priority', 'status', 'customer', 'agent', 'replies'])),
+            __('hd::hd.ticket_created'),
+            201
+        );
+    }
+
+    /**
+     * Show a single ticket.
+     */
+    public function show(Ticket $ticket): JsonResponse
+    {
+        $this->authorize('view', $ticket);
+
+        $ticket->load(['category', 'priority', 'status', 'customer', 'agent', 'replies.user', 'replies.customer']);
+
+        return $this->success(
+            new TicketResource($ticket),
+            __('hd::hd.ticket_retrieved')
+        );
+    }
+
+    /**
+     * Update an existing ticket.
+     */
+    public function update(UpdateTicketApiRequest $request, Ticket $ticket): JsonResponse
+    {
+        $this->authorize('update', $ticket);
+
+        $ticket->update($request->validated());
+
+        return $this->success(
+            new TicketResource($ticket->fresh()->load(['category', 'priority', 'status', 'customer', 'agent', 'replies'])),
+            __('hd::hd.ticket_updated')
+        );
+    }
+
+    /**
+     * Delete a ticket.
+     */
+    public function destroy(Ticket $ticket): JsonResponse
+    {
+        $this->authorize('delete', $ticket);
+
+        $ticket->delete();
+
+        return $this->success(null, __('hd::hd.ticket_deleted'));
     }
 
     /**
      * Add reply to a ticket.
      */
-    public function addReply(Request $request, $id)
+    public function addReply(StoreTicketReplyApiRequest $request, Ticket $ticket): JsonResponse
     {
-        $companyId = $request->header('X-Company-ID', 1);
-        $ticket = Ticket::where('company_id', $companyId)->findOrFail($id);
+        $this->authorize('update', $ticket);
 
-        $validator = Validator::make($request->all(), [
-            'message'     => 'required|string|min:2',
-            'customer_id' => 'nullable|exists:crm_customers,id',
-            'user_id'     => 'nullable|exists:users,id',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'errors'  => $validator->errors(),
-            ], 422);
-        }
-
-        $data = $request->only(['message', 'customer_id', 'user_id']);
+        $data = $request->validated();
+        $data['user_id'] = auth()->id();
 
         $reply = $this->service->addReply($ticket, $data);
 
-        return response()->json([
-            'success' => true,
-            'message' => trans('hd::hd.reply_added'),
-            'data'    => new TicketResource($ticket->load(['category', 'priority', 'status', 'customer', 'agent', 'replies.user', 'replies.customer'])),
-        ]);
+        return $this->success(
+            new TicketResource($ticket->fresh()->load(['category', 'priority', 'status', 'customer', 'agent', 'replies.user', 'replies.customer'])),
+            __('hd::hd.reply_added')
+        );
     }
 }
