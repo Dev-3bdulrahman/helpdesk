@@ -2,7 +2,7 @@
     "name": "dev-3bdulrahman/helpdesk",
     "description": "A Helpdesk module for Laravel ERP — tickets, statuses, priorities, SLA, canned responses & rating.",
     "type": "library",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "license": "MIT",
     "authors": [
         {
