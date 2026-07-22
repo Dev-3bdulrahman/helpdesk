@@ -1,0 +1,11 @@
+{
+    "name": "Helpdesk",
+    "slug": "helpdesk",
+    "version": "1.0.0",
+    "description": "Customer Support & Ticketing",
+    "description_ar": "الدعم الفني والتذاكر",
+    "is_active": true,
+    "provider": "Dev3bdulrahman\\Helpdesk\\HelpdeskServiceProvider",
+    "dependencies": [],
+    "order": 8
+}
